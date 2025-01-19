@@ -1,8 +1,12 @@
 from django.contrib import admin
-from product_app.models import Category, Subcategory, Banner, Product, ProductImage, ProductSpecification, ProductType
+from product_app.models import Category, Subcategory, Banner, Product, ProductImage, ProductSpecification, ProductType, ProductFeature
 
 class ProductImageInline(admin.TabularInline):
     model = ProductImage
+    extra = 1
+
+class ProductFeatureInline(admin.TabularInline):
+    model = ProductFeature
     extra = 1
 
 class ProductSpecificationInline(admin.TabularInline):
@@ -36,5 +40,5 @@ class ProductAdmin(admin.ModelAdmin):
     list_display = ('name', 'public_id', 'subcategory', 'created_at', 'updated_at')
     search_fields = ('name', 'public_id', 'subcategory__name')
     list_filter = ('subcategory', 'created_at', 'updated_at')
-    inlines = [ProductImageInline, ProductSpecificationInline, ProductTypeInline]
+    inlines = [ProductImageInline, ProductSpecificationInline, ProductTypeInline, ProductFeatureInline]
 

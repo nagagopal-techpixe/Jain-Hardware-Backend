@@ -93,7 +93,7 @@ class Product(AbstractTime):
     public_id = models.CharField(max_length=100,default="default")
     name = models.CharField(max_length=255, unique=False)
     description = models.TextField()
-    unit_type = models.CharField(max_length=255)
+    accessory = models.TextField(null=True, blank=True)
     discount_regular = models.FloatField(null=False, blank=False, default=0.0)  
     discount_premium = models.FloatField(null=False, blank=False, default=0.0)  
     subcategory = models.ForeignKey(Subcategory, on_delete=models.CASCADE, related_name='products')
@@ -114,9 +114,15 @@ class Product(AbstractTime):
 
         super().save(*args, **kwargs)
 
+class ProductFeature(AbstractTime):
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='features')
+    value = models.TextField()
+
+
 class ProductType(AbstractTime):
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='product_type')
     name = models.CharField(max_length=255)
+    unit_type = models.CharField(max_length=255)
     price = models.FloatField(null=False, blank=False)
     currency = models.CharField(max_length=3, choices=[('KD', 'KD')])
     stock_quantity = models.PositiveIntegerField()
@@ -153,7 +159,7 @@ class ProductImage(AbstractTime):
 class ProductSpecification(AbstractTime):
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='specifications')
     name = models.CharField(max_length=255)
-    value = models.CharField(max_length=255)
+    value = models.CharField(max_length=255, null=True, blank=True)
 
 
 class Banner(AbstractTime):

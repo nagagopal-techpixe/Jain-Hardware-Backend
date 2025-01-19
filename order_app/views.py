@@ -258,7 +258,6 @@ class OrderAPIView(APIView):
                     country = address.country,
                     zip_code = address.zip_code
                 )
-                total_price += 10 #delivery fee
                 order = Orders.objects.create(
                     order_id = str(uuid4()),
                     total_price = total_price,

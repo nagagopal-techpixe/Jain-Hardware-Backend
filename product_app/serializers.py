@@ -1,25 +1,33 @@
+# serializers.py
 from rest_framework import serializers
 from django.conf import settings
-from product_app.models import Category, Subcategory, ProductType, Product, ProductSpecification, ProductImage, Banner
+from django.core.cache import cache
+from product_app.models import (
+    Category, Subcategory, ProductType, Product, 
+    ProductSpecification, ProductImage, Banner, ProductFeature
+)
 
 class ProductTypeSerializer(serializers.ModelSerializer):
     class Meta:
         model = ProductType
-        fields = ['id', 'name', 'price', 'currency', 'stock_quantity']
+        fields = ['id', 'name', 'price', 'currency', 'unit_type', 'stock_quantity']
 
 class ProductImageSerializer(serializers.ModelSerializer):
+    image = serializers.SerializerMethodField()
+    
     class Meta:
         model = ProductImage
         fields = ['image', 'alt_text']
         
-    def to_representation(self, instance):
-        representation = super().to_representation(instance)
-        
-        # Construct full URL for the image field
-        if instance.image:
-            representation['image'] = f"{settings.BACKEND_HOST_URL}{settings.MEDIA_URL}{instance.image}"
-        
-        return representation
+    def get_image(self, obj):
+        if obj.image:
+            return f"{settings.MEDIA_URL}{obj.image}"
+        return None
+
+class ProductFeatureSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProductFeature
+        fields = ['value']
 
 class ProductSpecificationSerializer(serializers.ModelSerializer):
     class Meta:
@@ -27,31 +35,8 @@ class ProductSpecificationSerializer(serializers.ModelSerializer):
         fields = ['name', 'value']
 
 class ProductSerializer(serializers.ModelSerializer):
-    images = ProductImageSerializer(many=True, required=False)
-    specifications = ProductSpecificationSerializer(many=True, required=False)
-    product_type = ProductTypeSerializer(many=True, read_only=True)
-    discount = serializers.SerializerMethodField()
-    
-    class Meta:
-        model = Product
-        fields = [
-            'id', 'public_id', 'name', 'description',
-            'discount', 'images', 'specifications', 'product_type'
-        ]
-        read_only_fields = ['public_id', 'created_at', 'updated_at']
-        
-    def get_discount(self, obj):
-        request = self.context.get('request')
-        if request and (user := request.user) and user.is_authenticated:
-            if user.user_type in ('PU', 'SU'):
-                return obj.discount_premium
-
-        return obj.discount_regular
-
-
-class ProductSerializer(serializers.ModelSerializer):
-    images = ProductImageSerializer(many=True, required=False)
-    product_type = ProductTypeSerializer(many=True, read_only=True)
+    images = ProductImageSerializer(many=True)
+    product_type = ProductTypeSerializer(many=True)
     discount = serializers.SerializerMethodField()
     
     class Meta:
@@ -60,20 +45,38 @@ class ProductSerializer(serializers.ModelSerializer):
             'id', 'public_id', 'name',
             'discount', 'images', 'product_type'
         ]
-        read_only_fields = ['public_id', 'created_at', 'updated_at']
+        read_only_fields = ['public_id']
         
     def get_discount(self, obj):
-        request = self.context.get('request')
-        if request and (user := request.user) and user.is_authenticated:
-            if user.user_type in ('PU', 'SU'):
-                return obj.discount_premium
-
+        user = self.context.get('request').user if self.context.get('request') else None
+        if user and user.is_authenticated and user.user_type in ('PU', 'SU'):
+            return obj.discount_premium
         return obj.discount_regular
 
+class ProductSearchSerializer(serializers.ModelSerializer):
+    images = ProductImageSerializer(many=True)
+    product_type = ProductTypeSerializer(many=True)
+    discount = serializers.SerializerMethodField()
+    sub_category = serializers.CharField(source='subcategory.public_id')
+    category = serializers.CharField(source='subcategory.category.public_id')
+    
+    class Meta:
+        model = Product
+        fields = [
+            'id', 'public_id', 'name', 'sub_category',
+            'discount', 'images', 'product_type', 'category'
+        ]
+        read_only_fields = ['public_id']
+        
+    def get_discount(self, obj):
+        user = self.context.get('request').user if self.context.get('request') else None
+        if user and user.is_authenticated and user.user_type in ('PU', 'SU'):
+            return obj.discount_premium
+        return obj.discount_regular
 
 class LatestProductSerializer(serializers.ModelSerializer):
-    images = ProductImageSerializer(many=True, required=False)
-    product_type = ProductTypeSerializer(many=True, read_only=True)
+    images = ProductImageSerializer(many=True)
+    product_type = ProductTypeSerializer(many=True)
     discount = serializers.SerializerMethodField()
     slug = serializers.SerializerMethodField()
     
@@ -83,122 +86,108 @@ class LatestProductSerializer(serializers.ModelSerializer):
             'id', 'public_id', 'name',
             'discount', 'images', 'product_type', 'slug'
         ]
-        read_only_fields = ['public_id', 'created_at', 'updated_at']
+        read_only_fields = ['public_id']
         
     def get_discount(self, obj):
-        request = self.context.get('request')
-        if request and (user := request.user) and user.is_authenticated:
-            if user.user_type in ('PU', 'SU'):
-                return obj.discount_premium
-
+        user = self.context.get('request').user if self.context.get('request') else None
+        if user and user.is_authenticated and user.user_type in ('PU', 'SU'):
+            return obj.discount_premium
         return obj.discount_regular
     
     def get_slug(self, obj):
-        slug = f"{obj.subcategory.category.public_id}/{obj.subcategory.public_id}/{obj.public_id}"
-        return slug
+        return f"{obj.subcategory.category.public_id}/{obj.subcategory.public_id}/{obj.public_id}"
 
 class ProductDetailSerializer(serializers.ModelSerializer):
-    images = ProductImageSerializer(many=True, required=False)
-    specifications = ProductSpecificationSerializer(many=True, required=False)
-    product_type = ProductTypeSerializer(many=True, read_only=True)
+    images = ProductImageSerializer(many=True)
+    specifications = ProductSpecificationSerializer(many=True)
+    features = ProductFeatureSerializer(many=True)
+    product_type = ProductTypeSerializer(many=True)
     discount = serializers.SerializerMethodField()
     
     class Meta:
         model = Product
         fields = [
-            'id', 'public_id', 'name', 'description',
-            'discount', 'images', 'specifications', 'product_type'
+            'id', 'public_id', 'name', 'description', 'features',
+            'discount', 'images', 'specifications', 'product_type', 'accessory'
         ]
-        read_only_fields = ['public_id', 'created_at', 'updated_at']
+        read_only_fields = ['public_id']
         
     def get_discount(self, obj):
-        request = self.context.get('request')
-        if request and (user := request.user) and user.is_authenticated:
-            if user.user_type in ('PU', 'SU'):
-                return obj.discount_premium
-
+        user = self.context.get('request').user if self.context.get('request') else None
+        if user and user.is_authenticated and user.user_type in ('PU', 'SU'):
+            return obj.discount_premium
         return obj.discount_regular
 
-
 class SubCategoryDetailSerializer(serializers.ModelSerializer):
+    image = serializers.SerializerMethodField()
     
     class Meta:
         model = Subcategory
         fields = ['id', 'public_id', 'name', 'description', 'image']
-        read_only_fields = ['public_id', 'created_at', 'updated_at']
+        read_only_fields = ['public_id']
         
-    def to_representation(self, instance):
-        representation = super().to_representation(instance)
-        
-        # Construct full URL for the image field
-        if instance.image:
-            representation['image'] = f"{settings.BACKEND_HOST_URL}{settings.MEDIA_URL}{instance.image}"
-        
-        return representation
+    def get_image(self, obj):
+        if obj.image:
+            return f"{settings.MEDIA_URL}{obj.image}"
+        return None
 
 class CategoryDetailSerializer(serializers.ModelSerializer):
-    subcategories = SubCategoryDetailSerializer(many=True, read_only=True)
+    subcategories = SubCategoryDetailSerializer(many=True)
+    image = serializers.SerializerMethodField()
     
     class Meta:
         model = Category
         fields = ['id', 'public_id', 'name', 'description', 'image', 'subcategories']
-        read_only_fields = ['public_id', 'created_at', 'updated_at']
+        read_only_fields = ['public_id']
         
-    def to_representation(self, instance):
-        representation = super().to_representation(instance)
-        
-        # Construct full URL for the image field
-        if instance.image:
-
-            representation['image'] = f"{settings.BACKEND_HOST_URL}{settings.MEDIA_URL}{instance.image}"
-        
-        return representation
-
+    def get_image(self, obj):
+        if obj.image:
+            return f"{settings.MEDIA_URL}{obj.image}"
+        return None
 
 class CategorySerializer(serializers.ModelSerializer):
+    image = serializers.SerializerMethodField()
+    public_id = serializers.SerializerMethodField()
     
     class Meta:
         model = Category
         fields = ['id', 'public_id', 'name', 'image', 'description']
-        read_only_fields = ['public_id', 'created_at', 'updated_at']
+        read_only_fields = ['public_id']
         
-    def to_representation(self, instance):
-        representation = super().to_representation(instance)
+    def get_image(self, obj):
+        if obj.image:
+            return f"{settings.MEDIA_URL}{obj.image}"
+        return None
         
-        # Construct full URL for the image field
-        if instance.image:
-            representation['image'] = f"{settings.BACKEND_HOST_URL}{settings.MEDIA_URL}{instance.image}"
-        
-        return representation
+    def get_public_id(self, obj):
+        subcategories = getattr(obj, "subcategories")
+        if subcategories and subcategories.count() == 1:
+            return f"{obj.public_id}/{subcategories.first().public_id}"
+        return obj.public_id
 
-
-class SubCategorySerializer(serializers.ModelSerializer):
-    
-    class Meta:
-        model = Subcategory
-        fields = ['id', 'public_id', 'name']
-        read_only_fields = ['public_id', 'created_at', 'updated_at']
-        
 class CategoryListSerializer(serializers.ModelSerializer):
-    subcategories = SubCategorySerializer(many=True, read_only=True)
+    subcategories = SubCategoryDetailSerializer(many=True)
+    public_id = serializers.SerializerMethodField()
     
     class Meta:
         model = Category
         fields = ['id', 'public_id', 'name', 'subcategories']
-        read_only_fields = ['public_id', 'created_at', 'updated_at']
-        
+        read_only_fields = ['public_id']
+    
+    def get_public_id(self, obj):
+        subcategories = getattr(obj, "subcategories")
+        if subcategories and subcategories.count() == 1:
+            return f"{obj.public_id}/{subcategories.first().public_id}"
+        return obj.public_id
 
 class BannerSerializer(serializers.ModelSerializer):
+    image = serializers.SerializerMethodField()
+    
     class Meta:
         model = Banner
         fields = ['id', 'image']
-        read_only_fields = ['created_at', 'updated_at']
         
-    def to_representation(self, instance):
-        representation = super().to_representation(instance)
-        
-        # Construct full URL for the image field
-        if instance.image:
-            representation['image'] = f"{settings.BACKEND_HOST_URL}{settings.MEDIA_URL}{instance.image}"
-        
-        return representation
+    def get_image(self, obj):
+        if obj.image:
+            return f"{settings.MEDIA_URL}{obj.image}"
+        return None

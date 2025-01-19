@@ -31,6 +31,9 @@ DEBUG = True
 
 ALLOWED_HOSTS = ['*']
 BACKEND_HOST_URL = os.getenv("BACKEND_HOST_URL")
+CSRF_TRUSTED_ORIGINS = [
+    "https://api.jainhardware-kuwait.com",
+]
 
 # Application definition
 
@@ -46,18 +49,19 @@ INSTALLED_APPS = [
     'order_app',
     'product_app',
     'rest_framework',
-    'rest_framework_simplejwt'
+    'rest_framework_simplejwt',
+    'storages'
 ]
 
 MIDDLEWARE = [
+    "corsheaders.middleware.CorsMiddleware",
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
-    'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    "corsheaders.middleware.CorsMiddleware"
+    'django.middleware.clickjacking.XFrameOptionsMiddleware'
 ]
 
 ROOT_URLCONF = 'jh_backend.urls'
@@ -92,7 +96,7 @@ DATABASES = {
         "USER": os.getenv("DATABASE_USER"),
         "PASSWORD": os.getenv("DATABASE_PASSWORD"),
         "HOST": os.getenv("DATABASE_HOST"),
-        "PORT": os.getenv("DATABASE_PORT"),
+        "PORT": os.getenv("DATABASE_PORT", 5432),
     }
 }
 
@@ -133,9 +137,77 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/3.2/howto/static-files/
 
-STATIC_URL = '/static/'
-MEDIA_URL = '/media/'
-MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+# STATIC_URL = '/static/'
+# MEDIA_URL = '/media/'
+# MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+
+AWS_ACCESS_KEY_ID = os.getenv("BUCKET_ACCESS_KEY")
+AWS_SECRET_ACCESS_KEY = os.getenv("BUCKET_SECRET_KEY")
+AWS_STORAGE_BUCKET_NAME = os.getenv("BUCKET_NAME")
+AWS_S3_ENDPOINT_URL = os.getenv("AWS_S3_ENDPOINT_URL")
+AWS_S3_CDN_ENDPOINT_URL = os.getenv("AWS_S3_CDN_ENDPOINT_URL")
+AWS_S3_OBJECT_PARAMETERS = {
+    'CacheControl': 'max-age=86400',
+}
+AWS_LOCATION = 'jh-api-static'
+
+
+STATIC_URL = 'https://%s/jain-hardware/jh-api-static/' % (AWS_S3_ENDPOINT_URL)
+
+STORAGES = {
+    "default": {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "access_key": AWS_ACCESS_KEY_ID,
+            "secret_key": AWS_SECRET_ACCESS_KEY,
+            "bucket_name": AWS_STORAGE_BUCKET_NAME,
+            "region_name": "fra1",
+            "location": "media",
+            "default_acl": "public-read",
+            "file_overwrite": False,
+            # "signature_version": "s3v4",
+            "object_parameters": {
+                "CacheControl": f"max-age={int(timedelta(days=1).total_seconds())}",
+            },
+        },
+    },
+    "staticfiles": {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "access_key": AWS_ACCESS_KEY_ID,
+            "secret_key": AWS_SECRET_ACCESS_KEY,
+            "bucket_name": AWS_STORAGE_BUCKET_NAME,
+            "region_name": "fra1",
+            "location": AWS_LOCATION,
+            "default_acl": "public-read",  # Make static files publicly readable
+            "object_parameters": {
+                "CacheControl": f"max-age={int(timedelta(days=30).total_seconds())}",
+            },
+        },
+    },
+}
+    
+MEDIA_URL = f"{AWS_S3_CDN_ENDPOINT_URL}/jain-hardware/media/"
+MEDIA_ROOT = "media/"
+# Spaces credentials
+# DEFAULT_FILE_STORAGE = 'storages.backends.s3boto3.S3Boto3Storage'
+# AWS_ACCESS_KEY_ID = os.getenv("BUCKET_ACCESS_KEY")  # Replace with your actual access key
+# AWS_SECRET_ACCESS_KEY = os.getenv("BUCKET_SECRET_KEY")  # Replace with your actual secret key
+
+# # Spaces configurations
+# AWS_STORAGE_BUCKET_NAME = os.getenv("BUCKET_NAME")
+# AWS_S3_REGION_NAME = 'fra1'  # Replace with your space region
+# AWS_S3_ENDPOINT_URL = os.getenv("AWS_S3_ENDPOINT_URL")
+# AWS_S3_OBJECT_PARAMETERS = {
+#     'CacheControl': 'max-age=86400',
+# }
+# # AWS_DEFAULT_ACL = 'public-read'
+# AWS_LOCATION = 'media'  # This will store files under a media directory
+
+# # Generate the URL for your files
+# AWS_S3_CUSTOM_DOMAIN = f'{AWS_STORAGE_BUCKET_NAME}.{AWS_S3_REGION_NAME}.digitaloceanspaces.com'
+# MEDIA_URL = f'https://{AWS_S3_CUSTOM_DOMAIN}/{AWS_LOCATION}/'
+# MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/3.2/ref/settings/#default-auto-field

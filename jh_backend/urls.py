@@ -24,6 +24,3 @@ urlpatterns = [
     path('api/auth/', include('auth_app.urls')),
     path('api/order/', include('order_app.urls')),
 ]
-
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
