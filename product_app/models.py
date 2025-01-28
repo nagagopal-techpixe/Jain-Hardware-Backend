@@ -5,6 +5,7 @@ from product_app.functions import resize_category_image, resize_product_image
 from PIL import Image as PilImage
 from io import BytesIO
 from django.core.files.base import ContentFile
+from django.core.exceptions import ValidationError
 
 class AbstractTime(models.Model):
     """ For Every Database Table """
@@ -129,6 +130,11 @@ class ProductType(AbstractTime):
     
     def __str__(self):
         return f"{self.product.name}-{self.name}"
+    
+    def clean(self):
+        super().clean()  # Call the base class clean method
+        if self.price <= 0:
+            raise ValidationError({'price': 'Price must be greater than 0.'})
 
 class ProductImage(AbstractTime):
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='images')
