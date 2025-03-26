@@ -152,6 +152,11 @@ class CartAPIView(APIView):
             if "quantity" in data:
                 quantity = data.get("quantity")
                 if quantity > 0:
+                    if quantity > cart_item.product_type.stock_quantity:
+                        return Response({
+                            "success": False,
+                            "message": f"Can only add {str(cart_item.product_type.stock_quantity)} items !"
+                        },status=status.HTTP_400_BAD_REQUEST)
                     cart_item.quantity = quantity
                     cart_item.save()
             
