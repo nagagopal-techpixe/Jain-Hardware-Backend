@@ -335,3 +335,86 @@ class OrderAPIView(APIView):
                 "success": False,
                 "message": "Something wrong happened, try again !"
             },status=status.HTTP_400_BAD_REQUEST)
+
+
+class GuestOrderAPIView(APIView):
+    permission_classes = [AllowAny]
+            
+    def post(self, request: Request):
+        try:
+            data = request.data
+            cart_items = data.get("items", [])
+            address_data = data.get("address")
+            
+            if not address_data:
+                return Response({
+                    "success": False,
+                    "message": "Data required !"
+                },status=status.HTTP_400_BAD_REQUEST)
+            
+            excluded_items = []
+            included_items = []
+            total_price = 0
+            for cart_item in cart_items.values():
+                product_type = cart_item.get("product_type")
+                if cart_item.get("quantity") > product_type.get("stock_quantity"):
+                    excluded_items.append(cart_item)
+                else:
+                    included_items.append(cart_item)
+                    total_price += float(cart_item.get("total_price"))
+            
+            if excluded_items:
+                return Response({
+                    "success": False,
+                    "message": "Some of the items are out of stock !"
+                },status=status.HTTP_400_BAD_REQUEST)
+            if not included_items:
+                return Response({
+                    "success": False,
+                    "message": "No items found !"
+                },status=status.HTTP_400_BAD_REQUEST)
+            
+            with transaction.atomic():
+                order_address = OrderAddress.objects.create(
+                    name=address_data.get("name"),
+                    email=address_data.get("email"),
+                    phone = address_data.get("phone"),
+                    address = address_data.get("address"),
+                    city = address_data.get("city"),
+                    state = address_data.get("state"),
+                    country = address_data.get("country"),
+                    zip_code = address_data.get("zip_code")
+                )
+                order = Orders.objects.create(
+                    order_id = str(uuid4()),
+                    total_price = total_price,
+                    currency = included_items[0].get("currency"),
+                    address = order_address
+                )
+                for cart_item in included_items:
+                    product_type = cart_item.get("product_type")
+                    product_type = ProductType.objects.get(id=product_type.get("id"))
+                    order_product = OrderProduct.objects.create(
+                        product = product_type.product,
+                        product_type = product_type,
+                        quantity = cart_item.get("quantity"),
+                        single_price = product_type.price,
+                        currency = product_type.currency,
+                        discount = product_type.product.discount_regular,
+                        order = order
+                    )
+                    product_type.stock_quantity = product_type.stock_quantity - cart_item.get("quantity")
+                    product_type.save()
+            
+            serializer = OrdersSerializer(order)
+            response = {
+                        "data": serializer.data,
+                        "success":True
+                }
+            return Response(data=response, status=status.HTTP_200_OK)
+        except Exception as error:
+            print(error)
+            return Response({
+                "success": False,
+                "message": "Something wrong happened, try again !"
+            },status=status.HTTP_400_BAD_REQUEST)

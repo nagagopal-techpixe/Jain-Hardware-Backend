@@ -12,11 +12,11 @@ from django.views.decorators.cache import cache_page
 from django.utils.decorators import method_decorator
 from django.db.models import Q
 
-from .models import Category, Subcategory, Product, Banner
+from .models import Category, Subcategory, Product, Banner, ProductType
 from .serializers import (
     CategorySerializer, ProductSerializer, CategoryDetailSerializer,
     BannerSerializer, ProductDetailSerializer, CategoryListSerializer,
-    LatestProductSerializer, ProductSearchSerializer
+    LatestProductSerializer, ProductSearchSerializer, ProductTypeDetailSerializer
 )
 from rest_framework.pagination import PageNumberPagination
 from order_app.models import OrderProduct
@@ -152,6 +152,34 @@ class ProductAPIView(viewsets.ViewSet):
             cache.set(cache_key, response_data, 60 * 5)  # Cache for 5 minutes
             
         return Response(response_data)
+
+class ProductTypeAPIView(viewsets.ViewSet):
+    permission_classes = [AllowAny]
+
+    def retrieve(self, request: Request, pk: str):
+        cache_key = f'product_type_{pk}'
+        response_data = cache.get(cache_key)
+        
+        if not response_data:
+            product = (
+                ProductType.objects
+                .select_related('product')
+                .filter(pk=pk)
+                .first()
+            )
+            
+            if not product:
+                return Response(
+                    {"error": "Product not found.", "success": False},
+                    status=status.HTTP_404_NOT_FOUND
+                )
+
+            serializer = ProductTypeDetailSerializer(product, context={"request": request})
+            response_data = {"data": serializer.data, "success": True}
+            cache.set(cache_key, response_data, 60 * 5)  # Cache for 5 minutes
+            
+        return Response(response_data)
+
 
 class BannerAPIView(viewsets.ViewSet):
     permission_classes = [AllowAny]

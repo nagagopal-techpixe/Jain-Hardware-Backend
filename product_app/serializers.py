@@ -118,6 +118,34 @@ class ProductDetailSerializer(serializers.ModelSerializer):
             return obj.discount_premium
         return obj.discount_regular
 
+class ProductTypeDetailSerializer(serializers.ModelSerializer):
+    product = ProductDetailSerializer()
+    effective_price = serializers.SerializerMethodField()
+    class Meta:
+        model = ProductType
+        fields = ['id', 'name', 'price', 'currency', 'unit_type', 'stock_quantity', 'product', 'effective_price']
+
+    def get_discount(self, obj):
+        user = self.context.get('request').user if self.context.get('request') else None
+        if user and user.is_authenticated and user.user_type in ('PU', 'SU'):
+            return obj.product.discount_premium
+        return obj.product.discount_regular
+    
+    def get_effective_price(self, obj):
+        """
+        Calculate the effective price after applying percentage discount for the cart item.
+        The effective price is calculated as:
+        (single_price - (single_price * (discount / 100))) * quantity
+        """
+        # Calculate the discount amount
+        single_price = obj.price
+        discount = self.get_discount(obj)
+        
+        discount_amount = single_price * (discount / 100)
+        # Calculate the price after discount
+        price_after_discount = single_price - discount_amount
+        return price_after_discount
+
 class SubCategoryDetailSerializer(serializers.ModelSerializer):
     image = serializers.SerializerMethodField()
     
