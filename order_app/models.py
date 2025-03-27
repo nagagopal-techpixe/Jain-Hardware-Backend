@@ -60,7 +60,7 @@ class Orders(AbstractTime):
                               max_length=30, default='Ordered')
 
     def __str__(self):
-        return self.user.email
+        return self.user.email if self.user else "Guest User"
 
 class Cart(AbstractTime):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='cart')
