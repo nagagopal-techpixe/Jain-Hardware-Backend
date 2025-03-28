@@ -203,9 +203,9 @@ class CategoryListSerializer(serializers.ModelSerializer):
         read_only_fields = ['public_id']
     
     def get_public_id(self, obj):
-        subcategories = getattr(obj, "subcategories")
-        if subcategories and subcategories.count() == 1:
-            return f"{obj.public_id}/{subcategories.first().public_id}"
+        # subcategories = getattr(obj, "subcategories")
+        # if subcategories and subcategories.count() == 1:
+        #     return f"{obj.public_id}/{subcategories.first().public_id}"
         return obj.public_id
 
 class BannerSerializer(serializers.ModelSerializer):
