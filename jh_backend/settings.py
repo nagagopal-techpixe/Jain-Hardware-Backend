@@ -27,7 +27,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = 'django-insecure-=0rx-j4_rap9wnscx0z=6$**$))n(a)sm1cptuk@wgvk5%w%xh'
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = False
 
 ALLOWED_HOSTS = ['*']
 BACKEND_HOST_URL = os.getenv("BACKEND_HOST_URL")
@@ -119,7 +119,10 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
-
+REST_FRAMEWORK = {
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "PAGE_SIZE": 20,   # load 20 products at a time
+}
 # Internationalization
 # https://docs.djangoproject.com/en/3.2/topics/i18n/
 
@@ -270,3 +273,31 @@ SIMPLE_JWT = {
     "SLIDING_TOKEN_OBTAIN_SERIALIZER": "rest_framework_simplejwt.serializers.TokenObtainSlidingSerializer",
     "SLIDING_TOKEN_REFRESH_SERIALIZER": "rest_framework_simplejwt.serializers.TokenRefreshSlidingSerializer",
   }
+
+
+# PostgreSQL stores:
+# User accounts
+# Emails, passwords
+# Orders, quantities
+# Product names, prices
+# JWT-related user data
+# 📌 PostgreSQL NEVER stores images or files
+
+# Cloud Storage stores:
+# Product images
+# User profile photos
+# PDFs, invoices
+# Static files (CSS, JS)
+# 📌 Cloud storage NEVER stores user data like email or password
+
+#  Why not store images in PostgreSQL?
+# ❌ Very slow
+# ❌ Huge database size
+# ❌ Expensive
+# ❌ Bad performance
+
+# ✅ Cloud storage is:
+# Fast
+# Cheap
+# Scalable
+# CDN supported

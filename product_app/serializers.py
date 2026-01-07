@@ -219,3 +219,50 @@ class BannerSerializer(serializers.ModelSerializer):
         if obj.image:
             return f"{settings.MEDIA_URL}{obj.image}"
         return None
+    
+from rest_framework import serializers
+from .models import Product
+
+class ProductSerializer(serializers.ModelSerializer):
+    subCategory = serializers.CharField(source='subcategory.name', read_only=True)
+    category = serializers.CharField(source='subcategory.category.name', read_only=True)
+    images = serializers.SerializerMethodField()
+    product_type = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Product
+        fields = [
+            'id',
+            'public_id',
+            'name',
+            'description',
+            'accessory',
+            'discount_regular',
+            'discount_premium',
+            'subCategory',
+            'category',
+            'images',
+            'product_type',
+            'specifications',
+            'features'
+        ]
+
+    def get_images(self, obj):
+        return [
+            {
+                "image": self.context['request'].build_absolute_uri(img.image.url),
+                "alt_text": img.alt_text
+            } for img in obj.images.all()
+        ]
+
+    def get_product_type(self, obj):
+        return [
+            {
+                "id": pt.id,
+                "name": pt.name,
+                "price": pt.price,
+                "currency": pt.currency,
+                "unit_type": pt.unit_type,
+                "stock_quantity": pt.stock_quantity
+            } for pt in obj.product_type.all()
+        ]

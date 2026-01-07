@@ -11,6 +11,7 @@ from django.core.cache import cache
 from django.views.decorators.cache import cache_page
 from django.utils.decorators import method_decorator
 from django.db.models import Q
+from rest_framework.pagination import PageNumberPagination
 
 from .models import Category, Subcategory, Product, Banner, ProductType
 from .serializers import (
@@ -122,7 +123,16 @@ class SubCategoryAPIView(viewsets.ViewSet):
 
 class ProductAPIView(viewsets.ViewSet):
     permission_classes = [AllowAny]
+    def list(self, request, subcat_id=None):
+        queryset = Product.objects.all()
 
+        if subcat_id:
+            queryset = queryset.filter(subcategory__public_id=subcat_id)
+
+        serializer = ProductSerializer(queryset, many=True)
+
+        return Response({"data": serializer.data, "success": True})
+    
     def retrieve(self, request: Request, subcat_id: str, pk: str):
         cache_key = f'product_detail_{subcat_id}_{pk}'
         response_data = cache.get(cache_key)
@@ -312,4 +322,39 @@ class CategoryListAPIView(viewsets.ViewSet):
             "success": True
         }
         return Response(response_data, status=status.HTTP_200_OK)
-    
+
+
+
+@method_decorator(cache_page(60 * 2), name="list")
+class AllProductAPIView(viewsets.ReadOnlyModelViewSet):
+    permission_classes = [AllowAny]
+
+    queryset = (
+        Product.objects
+        .select_related("subcategory", "subcategory__category")
+        .prefetch_related("images", "product_type", "specifications", "features")
+        .order_by("-created_at")
+    )
+
+    serializer_class = ProductSerializer
+
+# --- Backend Pagination (inside views.py) ---
+
+# class ProductPagination(PageNumberPagination):
+#     page_size = 10                         # default items per page
+#     page_size_query_param = "page_size"    # ?page_size=20
+#     max_page_size = 100
+
+
+# @method_decorator(cache_page(60 * 2), name="list")
+# class AllProductAPIView(viewsets.ReadOnlyModelViewSet):
+#     permission_classes = [AllowAny]
+#     serializer_class = ProductSerializer
+#     pagination_class = ProductPagination
+
+#     queryset = (
+#         Product.objects
+#         .select_related("subcategory", "subcategory__category")
+#         .prefetch_related("images", "product_type", "specifications", "features")
+#         .order_by("-created_at")
+#     )

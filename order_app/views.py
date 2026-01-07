@@ -15,23 +15,45 @@ from order_app.serializers import CartSerializer, CartItemSerializer, OrdersSeri
 class CartAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
-    def get(self, request: Request):
-        try:
-            user = request.user
-            cart, created = Cart.objects.get_or_create(user=user)
-        
-            serializer = CartSerializer(cart)
-            
-            response = {
-                        "data": serializer.data,
-                        "success":True
-                }
-            return Response(data=response, status=status.HTTP_200_OK)
-        except:
-            return Response({
-                "success": False,
-                "message": "Something wrong happened, try again !"
-            },status=status.HTTP_400_BAD_REQUEST)
+from rest_framework.views import APIView
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework import status
+from .models import Cart, CartItem
+from .serializers import CartSerializer, CartItemSerializer
+
+class CartAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, cart_item_id=None):
+        user = request.user
+
+        # 🔹 CASE 1: get single cart item
+        if cart_item_id is not None:
+            try:
+                item = CartItem.objects.get(
+                    id=cart_item_id,
+                    cart__user=user
+                )
+                serializer = CartItemSerializer(item)
+                return Response({
+                    "success": True,
+                    "data": serializer.data
+                }, status=status.HTTP_200_OK)
+
+            except CartItem.DoesNotExist:
+                return Response({
+                    "success": False,
+                    "message": "Cart item not found"
+                }, status=status.HTTP_404_NOT_FOUND)
+
+        # 🔹 CASE 2: get full cart
+        cart, _ = Cart.objects.get_or_create(user=user)
+        serializer = CartSerializer(cart)
+        return Response({
+            "success": True,
+            "data": serializer.data
+        }, status=status.HTTP_200_OK)
 
     def post(self, request: Request):
         try:
@@ -150,16 +172,23 @@ class CartAPIView(APIView):
                 cart_item.save()
             
             if "quantity" in data:
-                quantity = data.get("quantity")
+                try:
+                    quantity = int(data.get("quantity"))
+                except ValueError:
+                     return Response({
+                        "success": False,
+                        "message": "Quantity must be a number"
+        }, status=status.HTTP_400_BAD_REQUEST)
+
                 if quantity > 0:
-                    if quantity > cart_item.product_type.stock_quantity:
-                        return Response({
-                            "success": False,
-                            "message": f"Can only add {str(cart_item.product_type.stock_quantity)} items !"
-                        },status=status.HTTP_400_BAD_REQUEST)
-                    cart_item.quantity = quantity
-                    cart_item.save()
-            
+                  if quantity > cart_item.product_type.stock_quantity:
+                      return Response({
+                        "success": False,
+                         "message": f"Can only add {cart_item.product_type.stock_quantity} items !"
+                      }, status=status.HTTP_400_BAD_REQUEST)
+                  cart_item.quantity = quantity
+                  cart_item.save()
+
             
             serializer= CartItemSerializer(cart_item)
             response = {
