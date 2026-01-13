@@ -16,7 +16,11 @@ class CartItemSerializer(serializers.ModelSerializer):
     
     def get_product(self, obj):
         product = obj.product_type.product
-        data = ProductSerializer(product).data
+        data = ProductSerializer(
+    product,
+    context=self.context
+).data
+
         return data
     
     def get_discount(self, obj):
@@ -26,23 +30,30 @@ class CartItemSerializer(serializers.ModelSerializer):
     def get_total_price(self, obj): 
         total_price = obj.get_effective_price()
         return total_price  
-
+    
 class CartSerializer(serializers.ModelSerializer):
-    items = CartItemSerializer(many=True, required=False)
+    items = CartItemSerializer(
+        source="cart_items",   # 👈 THIS IS THE KEY FIX
+        many=True,
+        read_only=True
+    )
 
     class Meta:
         model = Cart
-        fields = ['id', 'user', 'currency', 'items']
-        read_only_fields = ['user', 'id']
-        
+        fields = ["id", "user", "currency", "items"]
+        read_only_fields = ["id", "user"]
+
     def to_representation(self, instance):
         payload = super().to_representation(instance)
-        items = payload.pop("items")
+
+        items_list = payload.get("items", [])
         item_dict = OrderedDict()
-        for item in items:
-            if item.get("id"):
-                item_dict[item.get("id")] = item
-            
+
+        for item in items_list:
+            item_id = item.get("id")
+            if item_id:
+                item_dict[item_id] = item
+
         payload["items"] = item_dict
         return payload
 

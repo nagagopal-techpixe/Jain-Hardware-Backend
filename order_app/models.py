@@ -70,7 +70,7 @@ class Cart(AbstractTime):
         return f"Cart of {self.user.email}"
 
 class CartItem(AbstractTime):
-    cart = models.ForeignKey(Cart, on_delete=models.CASCADE, related_name='items')
+    cart = models.ForeignKey(Cart, on_delete=models.CASCADE, related_name="cart_items")
     quantity = models.PositiveIntegerField(default=1)
     product_type = models.ForeignKey(ProductType, on_delete=models.CASCADE)
     currency = models.CharField(max_length=3, choices=[('KD', 'KD')])
@@ -107,3 +107,5 @@ class CartItem(AbstractTime):
     #     # Update the cart's total price
     #     self.cart.total_price = sum(item.single_price * item.quantity for item in self.cart.items.all())
     #     self.cart.save()
+    
+    

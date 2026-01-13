@@ -325,36 +325,39 @@ class CategoryListAPIView(viewsets.ViewSet):
 
 
 
-@method_decorator(cache_page(60 * 2), name="list")
-class AllProductAPIView(viewsets.ReadOnlyModelViewSet):
-    permission_classes = [AllowAny]
-
-    queryset = (
-        Product.objects
-        .select_related("subcategory", "subcategory__category")
-        .prefetch_related("images", "product_type", "specifications", "features")
-        .order_by("-created_at")
-    )
-
-    serializer_class = ProductSerializer
 
 # --- Backend Pagination (inside views.py) ---
 
-# class ProductPagination(PageNumberPagination):
-#     page_size = 10                         # default items per page
-#     page_size_query_param = "page_size"    # ?page_size=20
-#     max_page_size = 100
+class ProductPagination(PageNumberPagination):
+    page_size = 10                         # default items per page
+    page_size_query_param = "page_size"    # ?page_size=20
+    max_page_size = 100
 
+@method_decorator(cache_page(60 * 2), name="list")
+class AllProductAPIView(viewsets.ReadOnlyModelViewSet):
+    permission_classes = [AllowAny]
+    serializer_class = ProductSerializer
+    pagination_class = ProductPagination
 
-# @method_decorator(cache_page(60 * 2), name="list")
-# class AllProductAPIView(viewsets.ReadOnlyModelViewSet):
-#     permission_classes = [AllowAny]
-#     serializer_class = ProductSerializer
-#     pagination_class = ProductPagination
+    def get_queryset(self):
+        queryset = (
+            Product.objects
+            .select_related("subcategory", "subcategory__category")
+            .prefetch_related(
+                "images",
+                "product_type",
+                "specifications",
+                "features"
+            )
+            .order_by("-created_at")
+        )
 
-#     queryset = (
-#         Product.objects
-#         .select_related("subcategory", "subcategory__category")
-#         .prefetch_related("images", "product_type", "specifications", "features")
-#         .order_by("-created_at")
-#     )
+        category = self.request.query_params.get("category")
+
+        if category:
+            queryset = queryset.filter(
+                Q(subcategory__category__public_id=category) |
+                Q(subcategory__category__name__iexact=category)
+            )
+
+        return queryset

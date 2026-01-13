@@ -228,6 +228,7 @@ class ProductSerializer(serializers.ModelSerializer):
     category = serializers.CharField(source='subcategory.category.name', read_only=True)
     images = serializers.SerializerMethodField()
     product_type = serializers.SerializerMethodField()
+    specifications = ProductSpecificationSerializer(many=True)
 
     class Meta:
         model = Product

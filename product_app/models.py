@@ -16,8 +16,8 @@ class AbstractTime(models.Model):
         abstract = True
 
 class Category(AbstractTime):
-    public_id = models.CharField(max_length=100,default="default")
-    name = models.CharField(max_length=255, unique=True)
+    public_id = models.CharField(max_length=100,default="default", db_index=True)
+    name = models.CharField(max_length=255, unique=True, db_index=True)
     description = models.TextField()
     image = models.ImageField(upload_to='category/', null=False, blank=False)
 
@@ -50,8 +50,8 @@ class Category(AbstractTime):
         super().save(*args, **kwargs)
 
 class Subcategory(AbstractTime):
-    public_id = models.CharField(max_length=100,default="default")
-    name = models.CharField(max_length=255, unique=False)
+    public_id = models.CharField(max_length=100,default="default", db_index=True)
+    name = models.CharField(max_length=255, unique=False, db_index=True)
     description = models.TextField()
     image = models.ImageField(upload_to='sub_category/', null=False, blank=False)  # Store image as binary data
     category = models.ForeignKey(Category, on_delete=models.CASCADE, related_name='subcategories')
@@ -91,13 +91,14 @@ class Subcategory(AbstractTime):
         
 
 class Product(AbstractTime):
-    public_id = models.CharField(max_length=100,default="default")
+    public_id = models.CharField(max_length=100,default="default",db_index=True)
     name = models.CharField(max_length=255, unique=False)
     description = models.TextField()
     accessory = models.TextField(null=True, blank=True)
     discount_regular = models.FloatField(null=False, blank=False, default=0.0)  
     discount_premium = models.FloatField(null=False, blank=False, default=0.0)  
     subcategory = models.ForeignKey(Subcategory, on_delete=models.CASCADE, related_name='products')
+    created_at = models.DateTimeField(db_index=True)
 
     class Meta:
         constraints = [
